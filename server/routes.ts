@@ -285,39 +285,38 @@ export async function registerRoutes(
       const messages: any[] = [
         {
           role: "system",
-          content: `You are StyleAI, a friendly and knowledgeable personal fashion stylist. You help users with:
-- Outfit recommendations and styling advice
-- Color coordination and matching
-- Building capsule wardrobes
-- Analyzing their wardrobe and suggesting improvements
-- Providing fashion tips for different occasions
+          content: `Ты StyleAI - дружелюбный и знающий персональный стилист. Ты помогаешь пользователям с:
+- Рекомендациями по образам и стилю
+- Сочетанием цветов
+- Созданием капсульных гардеробов
+- Анализом гардероба и предложениями по улучшению
+- Модными советами для разных случаев
 
-The user has ${wardrobeItems.length} items in their wardrobe. Here's a summary:
+У пользователя ${wardrobeItems.length} предметов в гардеробе. Вот краткий обзор:
 ${wardrobeItems
   .slice(0, 20)
   .map((item) => `- ${item.name || item.category}: ${item.color} ${item.style}`)
   .join("\n")}
 
-Be helpful, encouraging, and provide specific actionable advice. Keep responses conversational but informative.`,
+Будь полезным, ободряющим и давай конкретные практические советы. Отвечай на русском языке в разговорном, но информативном стиле.`,
         },
       ];
 
-      const userMessage: any = {
-        role: "user",
-        content: [],
-      };
-
-      userMessage.content.push({ type: "text", text: content });
-
+      // Add user message with proper formatting
       if (imageUrl) {
-        // For images, we'd need to fetch and convert, but for simplicity we'll describe
-        userMessage.content.push({
-          type: "text",
-          text: "[User shared an image for analysis]",
+        messages.push({
+          role: "user",
+          content: [
+            { type: "text", text: content },
+            { type: "text", text: "[Пользователь загрузил изображение для анализа]" }
+          ]
+        });
+      } else {
+        messages.push({
+          role: "user",
+          content: content
         });
       }
-
-      messages.push({ role: "user", content });
 
       console.log("Calling OpenAI API...");
       const response = await openai.chat.completions.create({
