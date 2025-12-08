@@ -715,8 +715,12 @@ Respond with valid JSON only.`,
 
       const result = JSON.parse(content);
 
+      // Generate a placeholder image URL based on name
+      const imageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=400&background=random`;
+
       const celebrity = await storage.createCelebrity({
         name,
+        imageUrl,
         styleKeywords: result.styleKeywords || [],
         signaturePieces: result.signaturePieces || [],
         colorPalette: result.colorPalette || [],
@@ -726,7 +730,8 @@ Respond with valid JSON only.`,
       res.json(celebrity);
     } catch (error) {
       console.error("Error analyzing celebrity:", error);
-      res.status(500).json({ message: "Failed to analyze celebrity" });
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      res.status(500).json({ message: "Failed to analyze celebrity", error: errorMessage });
     }
   });
 
