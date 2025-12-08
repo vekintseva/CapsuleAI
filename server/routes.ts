@@ -729,8 +729,32 @@ Select 20-30 items and respond with JSON:
 
       const result = JSON.parse(content);
 
-      // Generate a placeholder image URL based on name
-      const imageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=400&background=random`;
+      // Fetch real celebrity photo from Unsplash
+      let imageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=400&background=random`;
+      
+      try {
+        const unsplashResponse = await fetch(
+          `https://api.unsplash.com/search/photos?query=${encodeURIComponent(name + " fashion celebrity portrait")}&per_page=1&orientation=portrait`,
+          {
+            headers: {
+              'Authorization': 'Client-ID 5K3bBmSeVFfuQaLaMl0Ad3y5M9FUW1F7bQOFMKkLGPU'
+            }
+          }
+        );
+        
+        if (unsplashResponse.ok) {
+          const unsplashData = await unsplashResponse.json();
+          if (unsplashData.results && unsplashData.results.length > 0) {
+            imageUrl = unsplashData.results[0].urls.regular;
+            console.log(`Found Unsplash image for ${name}:`, imageUrl);
+          } else {
+            console.log(`No Unsplash images found for ${name}, using placeholder`);
+          }
+        }
+      } catch (unsplashError) {
+        console.error("Error fetching from Unsplash:", unsplashError);
+        // Continue with placeholder image
+      }
 
       console.log("Creating celebrity with data:", {
         name,
