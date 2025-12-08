@@ -705,17 +705,17 @@ Select 20-30 items and respond with JSON:
         messages: [
           {
             role: "system",
-            content: `You are a fashion expert who analyzes celebrity styles. Provide detailed style analysis in JSON format.`,
+            content: `Ты эксперт по моде, который анализирует стиль знаменитостей. Предоставь детальный анализ стиля в формате JSON. Все текстовые поля должны быть на русском языке.`,
           },
           {
             role: "user",
-            content: `Analyze the fashion style of ${name}. Provide:
-- styleKeywords: array of 5-7 style descriptors
-- signaturePieces: array of 4-6 clothing items they're known for
-- colorPalette: array of 4-6 hex color codes that represent their style
-- description: 2-3 paragraph analysis of their fashion choices
+            content: `Проанализируй модный стиль ${name}. Предоставь:
+- styleKeywords: массив из 5-7 ключевых слов стиля (на русском)
+- signaturePieces: массив из 4-6 предметов одежды, которыми известен этот человек (на русском)
+- colorPalette: массив из 4-6 hex-кодов цветов, представляющих их стиль
+- description: анализ их модных выборов в 2-3 абзацах (на русском)
 
-Respond with valid JSON only.`,
+Отвечай только валидным JSON.`,
           },
         ],
         max_completion_tokens: 800,
