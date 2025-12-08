@@ -319,18 +319,20 @@ ${wardrobeItems
       }
 
       console.log("Calling OpenAI API...");
+      console.log("Messages being sent:", JSON.stringify(messages, null, 2));
+      
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4",
         messages,
         max_completion_tokens: 1000,
       });
 
-      console.log("OpenAI response received");
+      console.log("OpenAI response received:", JSON.stringify(response, null, 2));
       const aiContent =
         response.choices[0]?.message?.content ||
         "Извините, не удалось сгенерировать ответ. Попробуйте еще раз.";
 
-      console.log("AI content:", aiContent.substring(0, 100) + "...");
+      console.log("AI content:", aiContent);
 
       // Save AI response
       const aiMessage = await storage.createChatMessage({
