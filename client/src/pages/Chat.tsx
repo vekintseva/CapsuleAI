@@ -189,11 +189,11 @@ export default function Chat() {
                   <Button
                     key={index}
                     variant="outline"
-                    className="text-left h-auto py-3 px-4 justify-start"
+                    className="text-left h-auto py-3 px-4 justify-start whitespace-normal"
                     onClick={() => handlePromptClick(prompt)}
                     data-testid={`button-prompt-${index}`}
                   >
-                    <span className="text-sm">{prompt}</span>
+                    <span className="text-sm break-words">{prompt}</span>
                   </Button>
                 ))}
               </div>
