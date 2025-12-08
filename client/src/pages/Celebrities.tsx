@@ -238,26 +238,27 @@ export default function Celebrities() {
       </Dialog>
 
       <Dialog open={!!selectedCelebrity} onOpenChange={() => setSelectedCelebrity(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
           {selectedCelebrity && (
             <>
-              <DialogHeader>
+              <DialogHeader className="flex-shrink-0">
                 <DialogTitle className="font-serif text-2xl">
                   {selectedCelebrity.name}
                 </DialogTitle>
               </DialogHeader>
 
-              {selectedCelebrity.imageUrl && (
-                <div className="rounded-lg overflow-hidden mb-4">
-                  <img
-                    src={selectedCelebrity.imageUrl}
-                    alt={selectedCelebrity.name}
-                    className="w-full aspect-video object-cover"
-                  />
-                </div>
-              )}
+              <div className="overflow-y-auto flex-1 -mx-6 px-6">
+                {selectedCelebrity.imageUrl && (
+                  <div className="rounded-lg overflow-hidden mb-4">
+                    <img
+                      src={selectedCelebrity.imageUrl}
+                      alt={selectedCelebrity.name}
+                      className="w-full aspect-video object-cover"
+                    />
+                  </div>
+                )}
 
-              <div className="space-y-4">
+                <div className="space-y-4"></div>
                 {selectedCelebrity.styleKeywords && selectedCelebrity.styleKeywords.length > 0 && (
                   <div>
                     <h4 className="font-display font-semibold mb-2">Ключевые слова стиля</h4>
@@ -311,15 +312,16 @@ export default function Celebrities() {
                 )}
 
                 <div className="pt-4 border-t">
-                  <Button 
-                    className="w-full" 
-                    onClick={() => {
-                      window.location.href = `/capsule?celebrityId=${selectedCelebrity.id}&celebrityName=${encodeURIComponent(selectedCelebrity.name)}`;
-                    }}
-                  >
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Создать капсулу в стиле {selectedCelebrity.name}
-                  </Button>
+                    <Button 
+                      className="w-full" 
+                      onClick={() => {
+                        window.location.href = `/capsule?celebrityId=${selectedCelebrity.id}&celebrityName=${encodeURIComponent(selectedCelebrity.name)}`;
+                      }}
+                    >
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Создать капсулу в стиле {selectedCelebrity.name}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
