@@ -267,6 +267,8 @@ export async function registerRoutes(
       const userId = req.user.claims.sub;
       const { content, imageUrl } = req.body;
 
+      console.log("Chat request received:", { userId, content, imageUrl });
+
       // Save user message
       await storage.createChatMessage({
         userId,
@@ -277,6 +279,7 @@ export async function registerRoutes(
 
       // Get wardrobe items for context
       const wardrobeItems = await storage.getWardrobeItems(userId);
+      console.log(`User has ${wardrobeItems.length} wardrobe items`);
 
       // Generate AI response
       const messages: any[] = [
@@ -316,15 +319,19 @@ Be helpful, encouraging, and provide specific actionable advice. Keep responses 
 
       messages.push({ role: "user", content });
 
+      console.log("Calling OpenAI API...");
       const response = await openai.chat.completions.create({
         model: "gpt-5",
         messages,
         max_completion_tokens: 1000,
       });
 
+      console.log("OpenAI response received");
       const aiContent =
         response.choices[0]?.message?.content ||
-        "I apologize, but I couldn't generate a response. Please try again.";
+        "Извините, не удалось сгенерировать ответ. Попробуйте еще раз.";
+
+      console.log("AI content:", aiContent.substring(0, 100) + "...");
 
       // Save AI response
       const aiMessage = await storage.createChatMessage({
@@ -333,10 +340,16 @@ Be helpful, encouraging, and provide specific actionable advice. Keep responses 
         content: aiContent,
       });
 
+      console.log("Chat message saved successfully");
       res.json(aiMessage);
     } catch (error) {
-      console.error("Error in chat:", error);
-      res.status(500).json({ message: "Failed to process message" });
+      console.error("Error in chat - Full error:", error);
+      console.error("Error stack:", error instanceof Error ? error.stack : "No stack trace");
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      res.status(500).json({ 
+        message: "Не удалось обработать сообщение", 
+        error: errorMessage 
+      });
     }
   });
 
