@@ -258,60 +258,60 @@ export default function Celebrities() {
                   </div>
                 )}
 
-                <div className="space-y-4"></div>
-                {selectedCelebrity.styleKeywords && selectedCelebrity.styleKeywords.length > 0 && (
-                  <div>
-                    <h4 className="font-display font-semibold mb-2">Ключевые слова стиля</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedCelebrity.styleKeywords.map((keyword, idx) => (
-                        <Badge key={idx} variant="secondary">
-                          {keyword}
-                        </Badge>
-                      ))}
+                <div className="space-y-4">
+                  {selectedCelebrity.styleKeywords && selectedCelebrity.styleKeywords.length > 0 && (
+                    <div>
+                      <h4 className="font-display font-semibold mb-2">Ключевые слова стиля</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedCelebrity.styleKeywords.map((keyword, idx) => (
+                          <Badge key={idx} variant="secondary">
+                            {keyword}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {selectedCelebrity.signaturePieces && selectedCelebrity.signaturePieces.length > 0 && (
-                  <div>
-                    <h4 className="font-display font-semibold mb-2">Фирменные вещи</h4>
-                    <ul className="space-y-1">
-                      {selectedCelebrity.signaturePieces.map((piece, idx) => (
-                        <li key={idx} className="text-sm text-muted-foreground flex items-center gap-2">
-                          <ChevronRight className="w-4 h-4 text-primary" />
-                          {piece}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {selectedCelebrity.colorPalette && selectedCelebrity.colorPalette.length > 0 && (
-                  <div>
-                    <h4 className="font-display font-semibold mb-2">Цветовая палитра</h4>
-                    <div className="flex gap-2">
-                      {selectedCelebrity.colorPalette.map((color, idx) => (
-                        <div
-                          key={idx}
-                          className="w-8 h-8 rounded-full border"
-                          style={{ backgroundColor: color }}
-                          title={color}
-                        />
-                      ))}
+                  {selectedCelebrity.signaturePieces && selectedCelebrity.signaturePieces.length > 0 && (
+                    <div>
+                      <h4 className="font-display font-semibold mb-2">Фирменные вещи</h4>
+                      <ul className="space-y-1">
+                        {selectedCelebrity.signaturePieces.map((piece, idx) => (
+                          <li key={idx} className="text-sm text-muted-foreground flex items-center gap-2">
+                            <ChevronRight className="w-4 h-4 text-primary" />
+                            {piece}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {selectedCelebrity.description && (
-                  <div>
-                    <h4 className="font-display font-semibold mb-2">Анализ стиля</h4>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedCelebrity.description}
-                    </p>
-                  </div>
-                )}
+                  {selectedCelebrity.colorPalette && selectedCelebrity.colorPalette.length > 0 && (
+                    <div>
+                      <h4 className="font-display font-semibold mb-2">Цветовая палитра</h4>
+                      <div className="flex gap-2">
+                        {selectedCelebrity.colorPalette.map((color, idx) => (
+                          <div
+                            key={idx}
+                            className="w-8 h-8 rounded-full border"
+                            style={{ backgroundColor: color }}
+                            title={color}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
-                <div className="pt-4 border-t">
+                  {selectedCelebrity.description && (
+                    <div>
+                      <h4 className="font-display font-semibold mb-2">Анализ стиля</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {selectedCelebrity.description}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="pt-4 border-t">
                     <Button 
                       className="w-full" 
                       onClick={() => {
