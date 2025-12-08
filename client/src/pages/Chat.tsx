@@ -11,12 +11,12 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ChatMessage } from "@shared/schema";
 
 const suggestedPrompts = [
-  "What should I wear to a business meeting?",
-  "Create a casual weekend outfit from my wardrobe",
-  "What colors complement my wardrobe?",
-  "Suggest items to complete my capsule wardrobe",
-  "How can I style a white shirt differently?",
-  "What are the trending styles this season?",
+  "Что мне надеть на деловую встречу?",
+  "Создай повседневный образ на выходные из моего гардероба",
+  "Какие цвета дополняют мой гардероб?",
+  "Предложи вещи для завершения капсульного гардероба",
+  "Как по-разному стилизовать белую рубашку?",
+  "Какие стили сейчас в тренде?",
 ];
 
 export default function Chat() {
@@ -43,8 +43,8 @@ export default function Chat() {
     },
     onError: (error) => {
       toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
+        title: "Ошибка",
+        description: "Не удалось отправить сообщение. Попробуйте снова.",
         variant: "destructive",
       });
     },
@@ -87,8 +87,8 @@ export default function Chat() {
         imageUrl = data.imageUrl;
       } catch (error) {
         toast({
-          title: "Upload Error",
-          description: "Failed to upload image.",
+          title: "Ошибка загрузки",
+          description: "Не удалось загрузить изображение.",
           variant: "destructive",
         });
         return;
@@ -96,7 +96,7 @@ export default function Chat() {
     }
 
     sendMessageMutation.mutate({
-      content: message.trim() || "Please analyze this image",
+      content: message.trim() || "Пожалуйста, проанализируй это изображение",
       imageUrl,
     });
   };
@@ -122,10 +122,10 @@ export default function Chat() {
             </div>
             <div>
               <h1 className="font-serif text-xl font-semibold" data-testid="text-chat-title">
-                AI Stylist
+                AI Стилист
               </h1>
               <p className="text-sm text-muted-foreground">
-                Your personal fashion consultant
+                Ваш персональный консультант по моде
               </p>
             </div>
           </div>
@@ -158,11 +158,11 @@ export default function Chat() {
                     {msg.imageUrl && (
                       <img
                         src={msg.imageUrl}
-                        alt="Uploaded"
+                        alt="Загружено"
                         className="max-w-[200px] rounded-lg mb-3"
                       />
                     )}
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                       {msg.content}
                     </p>
                     <p className="text-xs opacity-70 mt-2">
@@ -178,11 +178,11 @@ export default function Chat() {
                 <Sparkles className="w-8 h-8 text-primary" />
               </div>
               <h2 className="font-serif text-2xl font-semibold mb-2">
-                Welcome to Your Style Consultation
+                Добро пожаловать в вашу консультацию по стилю
               </h2>
               <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-                Ask me anything about fashion, styling, or your wardrobe. 
-                I can help you create outfits, suggest purchases, and more.
+                Спросите меня о моде, стиле или вашем гардеробе. 
+                Я помогу создать образы, предложить покупки и многое другое.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
                 {suggestedPrompts.map((prompt, index) => (
@@ -206,7 +206,7 @@ export default function Chat() {
                 <CardContent className="p-4 flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
                   <span className="text-sm text-muted-foreground">
-                    Thinking...
+                    Думаю...
                   </span>
                 </CardContent>
               </Card>
@@ -262,7 +262,7 @@ export default function Chat() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={handleKeyPress}
-              placeholder="Ask about styling, outfits, or upload an image..."
+              placeholder="Спросите о стиле, образах или загрузите изображение..."
               className="resize-none min-h-[44px] max-h-[120px]"
               rows={1}
               data-testid="input-chat-message"
