@@ -20,7 +20,7 @@ const openai = new OpenAI({
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-const upload = multer({ 
+const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_FILE_SIZE,
@@ -138,7 +138,7 @@ export async function registerRoutes(
           try {
             const base64Image = file.buffer.toString("base64");
             const response = await openai.chat.completions.create({
-              model: "gpt-5",
+              model: "gpt-4o-mini",
               messages: [
                 {
                   role: "user",
@@ -154,7 +154,7 @@ export async function registerRoutes(
                       - style: one of (Casual, Formal, Sporty, Bohemian, Classic, Minimalist, Streetwear)
                       - season: one of (Spring, Summer, Fall, Winter, All Seasons)
                       - description: brief description of the item
-                      
+
                       Respond ONLY with valid JSON, no other text.`,
                     },
                     {
@@ -320,9 +320,9 @@ ${wardrobeItems
 
       console.log("Calling OpenAI API...");
       console.log("Messages being sent:", JSON.stringify(messages, null, 2));
-      
+
       const response = await openai.chat.completions.create({
-        model: "gpt-4",
+        model: "gpt-4o-mini",
         messages,
         max_completion_tokens: 1000,
       });
@@ -347,9 +347,9 @@ ${wardrobeItems
       console.error("Error in chat - Full error:", error);
       console.error("Error stack:", error instanceof Error ? error.stack : "No stack trace");
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      res.status(500).json({ 
-        message: "Не удалось обработать сообщение", 
-        error: errorMessage 
+      res.status(500).json({
+        message: "Не удалось обработать сообщение",
+        error: errorMessage
       });
     }
   });
@@ -380,7 +380,7 @@ ${wardrobeItems
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o-mini",
         messages: [
           {
             role: "system",
@@ -392,7 +392,7 @@ ${wardrobeItems
           {
             role: "user",
             content: `Create an outfit for: ${occasion} in ${season}
-            
+
 Available items:
 ${wardrobeItems
   .map(
@@ -492,7 +492,7 @@ Respond ONLY with valid JSON.`,
         const base64Image = file.buffer.toString("base64");
 
         const response = await openai.chat.completions.create({
-          model: "gpt-5",
+          model: "gpt-4o-mini",
           messages: [
             {
               role: "user",
@@ -609,7 +609,7 @@ Season: ${season}`;
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o-mini",
         messages: [
           {
             role: "system",
@@ -701,7 +701,7 @@ Select 20-30 items and respond with JSON:
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o-mini",
         messages: [
           {
             role: "system",
@@ -756,10 +756,10 @@ Respond with valid JSON only.`,
       console.error("Error stack:", error instanceof Error ? error.stack : "No stack trace");
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const errorDetails = error instanceof Error ? error.stack : JSON.stringify(error);
-      res.status(500).json({ 
-        message: "Failed to analyze celebrity", 
+      res.status(500).json({
+        message: "Failed to analyze celebrity",
         error: errorMessage,
-        details: errorDetails 
+        details: errorDetails
       });
     }
   });
@@ -801,7 +801,7 @@ Respond with valid JSON only.`,
       const wardrobeItems = await storage.getWardrobeItems(userId);
 
       const response = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o-mini",
         messages: [
           {
             role: "system",
