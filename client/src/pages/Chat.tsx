@@ -162,7 +162,7 @@ export default function Chat() {
                         className="max-w-[200px] rounded-lg mb-3"
                       />
                     )}
-                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                    <p className="whitespace-pre-wrap break-words break-all text-sm leading-relaxed overflow-wrap-anywhere">
                       {msg.content}
                     </p>
                     <p className="text-xs opacity-70 mt-2">
