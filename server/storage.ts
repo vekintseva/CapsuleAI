@@ -223,8 +223,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCelebrity(celebrity: InsertCelebrity): Promise<Celebrity> {
-    const [created] = await db.insert(celebrities).values(celebrity).returning();
-    return created;
+    try {
+      console.log("Inserting celebrity into database:", celebrity);
+      const [created] = await db.insert(celebrities).values(celebrity).returning();
+      console.log("Celebrity created successfully:", created);
+      return created;
+    } catch (error) {
+      console.error("Database error in createCelebrity:", error);
+      throw error;
+    }
   }
 
   // Shopping list operations

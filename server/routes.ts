@@ -718,6 +718,15 @@ Respond with valid JSON only.`,
       // Generate a placeholder image URL based on name
       const imageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=400&background=random`;
 
+      console.log("Creating celebrity with data:", {
+        name,
+        imageUrl,
+        styleKeywords: result.styleKeywords || [],
+        signaturePieces: result.signaturePieces || [],
+        colorPalette: result.colorPalette || [],
+        description: result.description || "",
+      });
+
       const celebrity = await storage.createCelebrity({
         name,
         imageUrl,
@@ -729,9 +738,15 @@ Respond with valid JSON only.`,
 
       res.json(celebrity);
     } catch (error) {
-      console.error("Error analyzing celebrity:", error);
+      console.error("Error analyzing celebrity - Full error:", error);
+      console.error("Error stack:", error instanceof Error ? error.stack : "No stack trace");
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      res.status(500).json({ message: "Failed to analyze celebrity", error: errorMessage });
+      const errorDetails = error instanceof Error ? error.stack : JSON.stringify(error);
+      res.status(500).json({ 
+        message: "Failed to analyze celebrity", 
+        error: errorMessage,
+        details: errorDetails 
+      });
     }
   });
 
