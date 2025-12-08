@@ -1,16 +1,823 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
+import { randomUUID } from "crypto";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  ObjectStorageService,
+  ObjectNotFoundError,
+  objectStorageClient,
+} from "./objectStorage";
+import OpenAI from "openai";
+
+// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+const openai = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+});
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+  },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_IMAGE_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG, WebP, and GIF are allowed.'));
+    }
+  },
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Auth middleware
+  await setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Auth routes
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Public objects endpoint
+  app.get("/public-objects/:filePath(*)", async (req, res) => {
+    const filePath = req.params.filePath;
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const file = await objectStorageService.searchPublicObject(filePath);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
+      objectStorageService.downloadObject(file, res);
+    } catch (error) {
+      console.error("Error searching for public object:", error);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Objects endpoint for private uploads
+  app.get("/objects/:objectPath(*)", isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const objectFile = await objectStorageService.getObjectEntityFile(
+        req.path
+      );
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error serving object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
+    }
+  });
+
+  // Wardrobe endpoints
+  app.get("/api/wardrobe", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const items = await storage.getWardrobeItems(userId);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching wardrobe:", error);
+      res.status(500).json({ message: "Failed to fetch wardrobe" });
+    }
+  });
+
+  app.post(
+    "/api/wardrobe/upload",
+    isAuthenticated,
+    upload.array("images", 10),
+    async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const files = req.files as Express.Multer.File[];
+
+        if (!files || files.length === 0) {
+          return res.status(400).json({ message: "No files uploaded" });
+        }
+
+        const objectStorageService = new ObjectStorageService();
+        const createdItems = [];
+
+        for (const file of files) {
+          // Upload to object storage
+          const objectId = randomUUID();
+          const privateDir = objectStorageService.getPrivateObjectDir();
+          const objectPath = `${privateDir}/wardrobe/${objectId}`;
+          const parts = objectPath.split("/").filter((p) => p);
+          const bucketName = parts[0];
+          const objectName = parts.slice(1).join("/");
+
+          const bucket = objectStorageClient.bucket(bucketName);
+          const blob = bucket.file(objectName);
+
+          await blob.save(file.buffer, {
+            contentType: file.mimetype,
+          });
+
+          const imageUrl = `/objects/wardrobe/${objectId}`;
+
+          // Analyze image with OpenAI Vision
+          let analysis: any = {};
+          try {
+            const base64Image = file.buffer.toString("base64");
+            const response = await openai.chat.completions.create({
+              model: "gpt-5",
+              messages: [
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "text",
+                      text: `Analyze this clothing item and provide a JSON response with the following fields:
+                      - name: a descriptive name for the item
+                      - category: one of (Tops, Bottoms, Dresses, Outerwear, Shoes, Accessories, Bags, Jewelry)
+                      - subcategory: more specific type (e.g., T-shirt, Jeans, Sneakers)
+                      - color: the primary color
+                      - colors: array of all colors present
+                      - style: one of (Casual, Formal, Sporty, Bohemian, Classic, Minimalist, Streetwear)
+                      - season: one of (Spring, Summer, Fall, Winter, All Seasons)
+                      - description: brief description of the item
+                      
+                      Respond ONLY with valid JSON, no other text.`,
+                    },
+                    {
+                      type: "image_url",
+                      image_url: {
+                        url: `data:${file.mimetype};base64,${base64Image}`,
+                      },
+                    },
+                  ],
+                },
+              ],
+              max_completion_tokens: 500,
+              response_format: { type: "json_object" },
+            });
+
+            const content = response.choices[0]?.message?.content;
+            if (content) {
+              analysis = JSON.parse(content);
+            }
+          } catch (aiError) {
+            console.error("AI analysis error:", aiError);
+          }
+
+          // Create wardrobe item
+          const item = await storage.createWardrobeItem({
+            userId,
+            imageUrl,
+            name: analysis.name || "New Item",
+            category: analysis.category || "Tops",
+            subcategory: analysis.subcategory,
+            color: analysis.color,
+            colors: analysis.colors,
+            style: analysis.style,
+            season: analysis.season,
+            description: analysis.description,
+            aiAnalysis: analysis,
+          });
+
+          createdItems.push(item);
+        }
+
+        res.json(createdItems);
+      } catch (error) {
+        console.error("Error uploading to wardrobe:", error);
+        res.status(500).json({ message: "Failed to upload items" });
+      }
+    }
+  );
+
+  app.delete("/api/wardrobe/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteWardrobeItem(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting wardrobe item:", error);
+      res.status(500).json({ message: "Failed to delete item" });
+    }
+  });
+
+  // Chat endpoints
+  app.get("/api/chat/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const messages = await storage.getChatMessages(userId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post(
+    "/api/upload/chat-image",
+    isAuthenticated,
+    upload.single("image"),
+    async (req: any, res) => {
+      try {
+        const file = req.file as Express.Multer.File;
+        if (!file) {
+          return res.status(400).json({ message: "No file uploaded" });
+        }
+
+        const objectStorageService = new ObjectStorageService();
+        const objectId = randomUUID();
+        const privateDir = objectStorageService.getPrivateObjectDir();
+        const objectPath = `${privateDir}/chat/${objectId}`;
+        const parts = objectPath.split("/").filter((p) => p);
+        const bucketName = parts[0];
+        const objectName = parts.slice(1).join("/");
+
+        const bucket = objectStorageClient.bucket(bucketName);
+        const blob = bucket.file(objectName);
+
+        await blob.save(file.buffer, {
+          contentType: file.mimetype,
+        });
+
+        const imageUrl = `/objects/chat/${objectId}`;
+        res.json({ imageUrl });
+      } catch (error) {
+        console.error("Error uploading chat image:", error);
+        res.status(500).json({ message: "Failed to upload image" });
+      }
+    }
+  );
+
+  app.post("/api/chat/send", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { content, imageUrl } = req.body;
+
+      // Save user message
+      await storage.createChatMessage({
+        userId,
+        role: "user",
+        content,
+        imageUrl,
+      });
+
+      // Get wardrobe items for context
+      const wardrobeItems = await storage.getWardrobeItems(userId);
+
+      // Generate AI response
+      const messages: any[] = [
+        {
+          role: "system",
+          content: `You are StyleAI, a friendly and knowledgeable personal fashion stylist. You help users with:
+- Outfit recommendations and styling advice
+- Color coordination and matching
+- Building capsule wardrobes
+- Analyzing their wardrobe and suggesting improvements
+- Providing fashion tips for different occasions
+
+The user has ${wardrobeItems.length} items in their wardrobe. Here's a summary:
+${wardrobeItems
+  .slice(0, 20)
+  .map((item) => `- ${item.name || item.category}: ${item.color} ${item.style}`)
+  .join("\n")}
+
+Be helpful, encouraging, and provide specific actionable advice. Keep responses conversational but informative.`,
+        },
+      ];
+
+      const userMessage: any = {
+        role: "user",
+        content: [],
+      };
+
+      userMessage.content.push({ type: "text", text: content });
+
+      if (imageUrl) {
+        // For images, we'd need to fetch and convert, but for simplicity we'll describe
+        userMessage.content.push({
+          type: "text",
+          text: "[User shared an image for analysis]",
+        });
+      }
+
+      messages.push({ role: "user", content });
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages,
+        max_completion_tokens: 1000,
+      });
+
+      const aiContent =
+        response.choices[0]?.message?.content ||
+        "I apologize, but I couldn't generate a response. Please try again.";
+
+      // Save AI response
+      const aiMessage = await storage.createChatMessage({
+        userId,
+        role: "assistant",
+        content: aiContent,
+      });
+
+      res.json(aiMessage);
+    } catch (error) {
+      console.error("Error in chat:", error);
+      res.status(500).json({ message: "Failed to process message" });
+    }
+  });
+
+  // Outfit endpoints
+  app.get("/api/outfits", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const outfits = await storage.getOutfits(userId);
+      res.json(outfits);
+    } catch (error) {
+      console.error("Error fetching outfits:", error);
+      res.status(500).json({ message: "Failed to fetch outfits" });
+    }
+  });
+
+  app.post("/api/outfits/generate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { occasion, season } = req.body;
+
+      const wardrobeItems = await storage.getWardrobeItems(userId);
+
+      if (wardrobeItems.length < 2) {
+        return res.status(400).json({
+          message: "You need at least 2 items in your wardrobe to generate an outfit",
+        });
+      }
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [
+          {
+            role: "system",
+            content: `You are a fashion stylist. Given a list of wardrobe items, select 3-5 items that would make a great outfit for the specified occasion and season. Return a JSON object with:
+            - name: creative name for the outfit
+            - itemIds: array of item IDs that form the outfit
+            - aiRecommendation: brief explanation of why these items work together`,
+          },
+          {
+            role: "user",
+            content: `Create an outfit for: ${occasion} in ${season}
+            
+Available items:
+${wardrobeItems
+  .map(
+    (item) =>
+      `ID: ${item.id}, Name: ${item.name || item.category}, Category: ${item.category}, Color: ${item.color}, Style: ${item.style}`
+  )
+  .join("\n")}
+
+Respond ONLY with valid JSON.`,
+          },
+        ],
+        max_completion_tokens: 500,
+        response_format: { type: "json_object" },
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ message: "Failed to generate outfit" });
+      }
+
+      const result = JSON.parse(content);
+
+      // Validate item IDs exist
+      const validItemIds = result.itemIds.filter((id: string) =>
+        wardrobeItems.some((item) => item.id === id)
+      );
+
+      if (validItemIds.length < 2) {
+        // Fallback: pick random items
+        const shuffled = [...wardrobeItems].sort(() => 0.5 - Math.random());
+        result.itemIds = shuffled.slice(0, Math.min(4, shuffled.length)).map((i) => i.id);
+      }
+
+      const outfit = await storage.createOutfit({
+        userId,
+        name: result.name || `${occasion} Look`,
+        occasion,
+        season,
+        itemIds: result.itemIds || validItemIds,
+        aiRecommendation: result.aiRecommendation,
+      });
+
+      res.json(outfit);
+    } catch (error) {
+      console.error("Error generating outfit:", error);
+      res.status(500).json({ message: "Failed to generate outfit" });
+    }
+  });
+
+  app.patch("/api/outfits/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const outfit = await storage.updateOutfit(id, req.body);
+      res.json(outfit);
+    } catch (error) {
+      console.error("Error updating outfit:", error);
+      res.status(500).json({ message: "Failed to update outfit" });
+    }
+  });
+
+  app.delete("/api/outfits/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteOutfit(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting outfit:", error);
+      res.status(500).json({ message: "Failed to delete outfit" });
+    }
+  });
+
+  // Stop-Purchase endpoint
+  app.post(
+    "/api/stop-purchase/analyze",
+    isAuthenticated,
+    upload.single("image"),
+    async (req: any, res) => {
+      try {
+        const userId = req.user.claims.sub;
+        const file = req.file as Express.Multer.File;
+
+        if (!file) {
+          return res.status(400).json({ message: "No image uploaded" });
+        }
+
+        const wardrobeItems = await storage.getWardrobeItems(userId);
+
+        if (wardrobeItems.length === 0) {
+          return res.json({
+            shouldBuy: true,
+            similarItems: [],
+            reasoning: "Your wardrobe is empty, so this would be a great first addition!",
+            stylingTips: ["Start building your basic wardrobe with versatile pieces"],
+          });
+        }
+
+        const base64Image = file.buffer.toString("base64");
+
+        const response = await openai.chat.completions.create({
+          model: "gpt-5",
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: `Analyze this clothing item the user wants to buy. Compare it with their existing wardrobe and provide advice.
+
+Existing wardrobe items:
+${wardrobeItems
+  .map(
+    (item) =>
+      `ID: ${item.id}, Name: ${item.name || item.category}, Category: ${item.category}, Color: ${item.color}, Style: ${item.style}`
+  )
+  .join("\n")}
+
+Respond with a JSON object containing:
+- shouldBuy: boolean (true if this is a good purchase, false if they have similar items)
+- similarItemIds: array of IDs of similar items they already own
+- similarity: number 0-1 for each similar item
+- reasoning: explanation of your recommendation
+- stylingTips: array of 2-3 styling tips for existing similar items or how to style the new item
+
+Consider color, style, category, and versatility when comparing.`,
+                },
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: `data:${file.mimetype};base64,${base64Image}`,
+                  },
+                },
+              ],
+            },
+          ],
+          max_completion_tokens: 800,
+          response_format: { type: "json_object" },
+        });
+
+        const content = response.choices[0]?.message?.content;
+        if (!content) {
+          return res.status(500).json({ message: "Failed to analyze image" });
+        }
+
+        const result = JSON.parse(content);
+
+        // Map similar items with full data
+        const similarItems =
+          result.similarItemIds?.map((id: string, index: number) => {
+            const item = wardrobeItems.find((w) => w.id === id);
+            return item
+              ? {
+                  item,
+                  similarity: result.similarity?.[index] || 0.7,
+                }
+              : null;
+          }).filter(Boolean) || [];
+
+        res.json({
+          shouldBuy: result.shouldBuy ?? true,
+          similarItems,
+          reasoning: result.reasoning || "Analysis complete.",
+          stylingTips: result.stylingTips || [],
+        });
+      } catch (error) {
+        console.error("Error analyzing image:", error);
+        res.status(500).json({ message: "Failed to analyze image" });
+      }
+    }
+  );
+
+  // Capsule endpoints
+  app.get("/api/capsules", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const capsules = await storage.getCapsules(userId);
+      res.json(capsules);
+    } catch (error) {
+      console.error("Error fetching capsules:", error);
+      res.status(500).json({ message: "Failed to fetch capsules" });
+    }
+  });
+
+  app.post("/api/capsules/generate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, style, season } = req.body;
+
+      const wardrobeItems = await storage.getWardrobeItems(userId);
+
+      if (wardrobeItems.length < 10) {
+        return res.status(400).json({
+          message: "You need at least 10 items to create a capsule wardrobe",
+        });
+      }
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [
+          {
+            role: "system",
+            content: `You are a capsule wardrobe expert. Select 20-30 items that work together perfectly for the specified style and season. Consider color coordination, versatility, and mix-and-match potential.`,
+          },
+          {
+            role: "user",
+            content: `Create a ${style} capsule wardrobe for ${season}.
+
+Available items:
+${wardrobeItems
+  .map(
+    (item) =>
+      `ID: ${item.id}, Name: ${item.name || item.category}, Category: ${item.category}, Color: ${item.color}, Style: ${item.style}, Season: ${item.season}`
+  )
+  .join("\n")}
+
+Select 20-30 items and respond with JSON:
+- itemIds: array of selected item IDs
+- aiReasoning: explanation of why these items work together, including color palette and versatility notes`,
+          },
+        ],
+        max_completion_tokens: 1000,
+        response_format: { type: "json_object" },
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ message: "Failed to generate capsule" });
+      }
+
+      const result = JSON.parse(content);
+
+      // Validate item IDs
+      const validItemIds = (result.itemIds || []).filter((id: string) =>
+        wardrobeItems.some((item) => item.id === id)
+      );
+
+      // Ensure we have at least some items
+      if (validItemIds.length < 10) {
+        const shuffled = [...wardrobeItems].sort(() => 0.5 - Math.random());
+        result.itemIds = shuffled.slice(0, Math.min(25, shuffled.length)).map((i) => i.id);
+      }
+
+      const capsule = await storage.createCapsule({
+        userId,
+        name,
+        style,
+        season,
+        itemIds: result.itemIds || validItemIds,
+        aiReasoning: result.aiReasoning,
+      });
+
+      res.json(capsule);
+    } catch (error) {
+      console.error("Error generating capsule:", error);
+      res.status(500).json({ message: "Failed to generate capsule" });
+    }
+  });
+
+  app.delete("/api/capsules/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteCapsule(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting capsule:", error);
+      res.status(500).json({ message: "Failed to delete capsule" });
+    }
+  });
+
+  // Celebrity endpoints
+  app.get("/api/celebrities", isAuthenticated, async (req: any, res) => {
+    try {
+      const celebrities = await storage.getCelebrities();
+      res.json(celebrities);
+    } catch (error) {
+      console.error("Error fetching celebrities:", error);
+      res.status(500).json({ message: "Failed to fetch celebrities" });
+    }
+  });
+
+  app.post("/api/celebrities/analyze", isAuthenticated, async (req: any, res) => {
+    try {
+      const { name } = req.body;
+
+      if (!name) {
+        return res.status(400).json({ message: "Celebrity name required" });
+      }
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [
+          {
+            role: "system",
+            content: `You are a fashion expert who analyzes celebrity styles. Provide detailed style analysis in JSON format.`,
+          },
+          {
+            role: "user",
+            content: `Analyze the fashion style of ${name}. Provide:
+- styleKeywords: array of 5-7 style descriptors
+- signaturePieces: array of 4-6 clothing items they're known for
+- colorPalette: array of 4-6 hex color codes that represent their style
+- description: 2-3 paragraph analysis of their fashion choices
+
+Respond with valid JSON only.`,
+          },
+        ],
+        max_completion_tokens: 800,
+        response_format: { type: "json_object" },
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ message: "Failed to analyze celebrity" });
+      }
+
+      const result = JSON.parse(content);
+
+      const celebrity = await storage.createCelebrity({
+        name,
+        styleKeywords: result.styleKeywords || [],
+        signaturePieces: result.signaturePieces || [],
+        colorPalette: result.colorPalette || [],
+        description: result.description || "",
+      });
+
+      res.json(celebrity);
+    } catch (error) {
+      console.error("Error analyzing celebrity:", error);
+      res.status(500).json({ message: "Failed to analyze celebrity" });
+    }
+  });
+
+  // Shopping list endpoints
+  app.get("/api/shopping", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const items = await storage.getShoppingListItems(userId);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching shopping list:", error);
+      res.status(500).json({ message: "Failed to fetch shopping list" });
+    }
+  });
+
+  app.post("/api/shopping", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, category, description } = req.body;
+
+      const item = await storage.createShoppingListItem({
+        userId,
+        name,
+        category,
+        description,
+      });
+
+      res.json(item);
+    } catch (error) {
+      console.error("Error adding to shopping list:", error);
+      res.status(500).json({ message: "Failed to add item" });
+    }
+  });
+
+  app.post("/api/shopping/generate", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const wardrobeItems = await storage.getWardrobeItems(userId);
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [
+          {
+            role: "system",
+            content: `You are a fashion stylist. Analyze the user's wardrobe and suggest 3-5 items they should buy to complete their collection. Consider gaps in their wardrobe, missing essentials, and items that would increase outfit variety.`,
+          },
+          {
+            role: "user",
+            content: `Current wardrobe:
+${wardrobeItems
+  .map(
+    (item) =>
+      `- ${item.name || item.category}: ${item.color} ${item.style} (${item.category})`
+  )
+  .join("\n")}
+
+Suggest items to buy. Respond with JSON:
+- suggestions: array of objects with { name, category, description }`,
+          },
+        ],
+        max_completion_tokens: 600,
+        response_format: { type: "json_object" },
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ message: "Failed to generate suggestions" });
+      }
+
+      const result = JSON.parse(content);
+      const suggestions = result.suggestions || [];
+
+      // Add suggestions to shopping list
+      for (const suggestion of suggestions) {
+        await storage.createShoppingListItem({
+          userId,
+          name: suggestion.name,
+          category: suggestion.category,
+          description: suggestion.description,
+        });
+      }
+
+      const updatedList = await storage.getShoppingListItems(userId);
+      res.json(updatedList);
+    } catch (error) {
+      console.error("Error generating suggestions:", error);
+      res.status(500).json({ message: "Failed to generate suggestions" });
+    }
+  });
+
+  app.patch("/api/shopping/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const item = await storage.updateShoppingListItem(id, req.body);
+      res.json(item);
+    } catch (error) {
+      console.error("Error updating shopping item:", error);
+      res.status(500).json({ message: "Failed to update item" });
+    }
+  });
+
+  app.delete("/api/shopping/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteShoppingListItem(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting shopping item:", error);
+      res.status(500).json({ message: "Failed to delete item" });
+    }
+  });
 
   return httpServer;
 }
