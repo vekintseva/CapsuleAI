@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { 
-  Briefcase, 
-  Sparkles, 
-  Loader2, 
+import {
+  Briefcase,
+  Sparkles,
+  Loader2,
   Plus,
   Trash2,
   ChevronRight
@@ -51,31 +51,51 @@ export default function CapsulePage() {
   const [capsuleSeason, setCapsuleSeason] = useState("All Seasons");
   const { toast } = useToast();
 
+  // Check for celebrity params in URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const celebrityId = urlParams.get('celebrityId');
+  const celebrityName = urlParams.get('celebrityName');
+
   const { data: capsules, isLoading: capsulesLoading } = useQuery<Capsule[]>({
     queryKey: ["/api/capsules"],
   });
 
-  const { data: wardrobeItems } = useQuery<WardrobeItem[]>({
+  const { data: wardrobeItems = [] } = useQuery<WardrobeItem[]>({
     queryKey: ["/api/wardrobe"],
   });
 
+  // Auto-open dialog if coming from celebrity page
+  useEffect(() => {
+    if (celebrityId && celebrityName) {
+      setCapsuleName(`В стиле ${decodeURIComponent(celebrityName)}`);
+      setIsDialogOpen(true);
+    }
+  }, [celebrityId, celebrityName]);
+
   const generateMutation = useMutation({
     mutationFn: async (data: { name: string; style: string; season: string }) => {
-      return await apiRequest("POST", "/api/capsules/generate", data);
+      return await apiRequest("POST", "/api/capsules/generate", {
+        ...data,
+        celebrityId: celebrityId || undefined,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/capsules"] });
       setIsDialogOpen(false);
       setCapsuleName("");
+      // Clear URL params
+      if (celebrityId) {
+        window.history.replaceState({}, '', '/capsule');
+      }
       toast({
-        title: "Capsule Created",
-        description: "Your capsule wardrobe has been generated!",
+        title: "Капсула создана",
+        description: "Ваш капсульный гардероб сгенерирован!",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
-        title: "Error",
-        description: "Failed to generate capsule. Make sure you have enough items.",
+        title: "Ошибка",
+        description: error.message || "Не удалось создать капсулу",
         variant: "destructive",
       });
     },
@@ -131,8 +151,8 @@ export default function CapsulePage() {
       </div>
 
       <p className="text-muted-foreground max-w-2xl">
-        A capsule wardrobe is a curated collection of 20-30 essential items that 
-        work together seamlessly. Let AI analyze your wardrobe and create the 
+        A capsule wardrobe is a curated collection of 20-30 essential items that
+        work together seamlessly. Let AI analyze your wardrobe and create the
         perfect capsule for you.
       </p>
 
@@ -205,7 +225,7 @@ export default function CapsulePage() {
               No Capsules Yet
             </h3>
             <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-              Create your first capsule wardrobe and let AI select the 
+              Create your first capsule wardrobe and let AI select the
               perfect combination of items.
             </p>
             <Button onClick={() => setIsDialogOpen(true)} data-testid="button-create-first">

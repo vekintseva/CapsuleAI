@@ -260,7 +260,7 @@ export default function Celebrities() {
               <div className="space-y-4">
                 {selectedCelebrity.styleKeywords && selectedCelebrity.styleKeywords.length > 0 && (
                   <div>
-                    <h4 className="font-display font-semibold mb-2">Style Keywords</h4>
+                    <h4 className="font-display font-semibold mb-2">Ключевые слова стиля</h4>
                     <div className="flex flex-wrap gap-2">
                       {selectedCelebrity.styleKeywords.map((keyword, idx) => (
                         <Badge key={idx} variant="secondary">
@@ -273,7 +273,7 @@ export default function Celebrities() {
 
                 {selectedCelebrity.signaturePieces && selectedCelebrity.signaturePieces.length > 0 && (
                   <div>
-                    <h4 className="font-display font-semibold mb-2">Signature Pieces</h4>
+                    <h4 className="font-display font-semibold mb-2">Фирменные вещи</h4>
                     <ul className="space-y-1">
                       {selectedCelebrity.signaturePieces.map((piece, idx) => (
                         <li key={idx} className="text-sm text-muted-foreground flex items-center gap-2">
@@ -287,7 +287,7 @@ export default function Celebrities() {
 
                 {selectedCelebrity.colorPalette && selectedCelebrity.colorPalette.length > 0 && (
                   <div>
-                    <h4 className="font-display font-semibold mb-2">Color Palette</h4>
+                    <h4 className="font-display font-semibold mb-2">Цветовая палитра</h4>
                     <div className="flex gap-2">
                       {selectedCelebrity.colorPalette.map((color, idx) => (
                         <div
@@ -303,12 +303,24 @@ export default function Celebrities() {
 
                 {selectedCelebrity.description && (
                   <div>
-                    <h4 className="font-display font-semibold mb-2">Style Analysis</h4>
+                    <h4 className="font-display font-semibold mb-2">Анализ стиля</h4>
                     <p className="text-sm text-muted-foreground">
                       {selectedCelebrity.description}
                     </p>
                   </div>
                 )}
+
+                <div className="pt-4 border-t">
+                  <Button 
+                    className="w-full" 
+                    onClick={() => {
+                      window.location.href = `/capsule?celebrityId=${selectedCelebrity.id}&celebrityName=${encodeURIComponent(selectedCelebrity.name)}`;
+                    }}
+                  >
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Создать капсулу в стиле {selectedCelebrity.name}
+                  </Button>
+                </div>
               </div>
             </>
           )}

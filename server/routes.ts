@@ -564,14 +564,34 @@ Consider color, style, category, and versatility when comparing.`,
   app.post("/api/capsules/generate", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { name, style, season } = req.body;
+      const { name, style, season, celebrityId } = req.body;
 
       const wardrobeItems = await storage.getWardrobeItems(userId);
 
       if (wardrobeItems.length < 10) {
         return res.status(400).json({
-          message: "You need at least 10 items to create a capsule wardrobe",
+          message: "Вам нужно как минимум 10 предметов для создания капсульного гардероба",
         });
+      }
+
+      let systemPrompt = `You are a capsule wardrobe expert. Select 20-30 items that work together perfectly for the specified style and season. Consider color coordination, versatility, and mix-and-match potential.`;
+      let userPrompt = `Create a ${style} capsule wardrobe for ${season}.`;
+
+      // If celebrity-based, get their style info
+      if (celebrityId) {
+        const celebrity = await storage.getCelebrity(celebrityId);
+        if (celebrity) {
+          systemPrompt = `You are a capsule wardrobe expert. Create a capsule wardrobe inspired by ${celebrity.name}'s signature style. Use their style keywords, color palette, and signature pieces as guidance.`;
+          userPrompt = `Create a capsule wardrobe inspired by ${celebrity.name}.
+
+Celebrity Style Profile:
+- Style Keywords: ${celebrity.styleKeywords?.join(", ") || "N/A"}
+- Signature Pieces: ${celebrity.signaturePieces?.join(", ") || "N/A"}
+- Color Palette: ${celebrity.colorPalette?.join(", ") || "N/A"}
+- Description: ${celebrity.description || "N/A"}
+
+Season: ${season}`;
+        }
       }
 
       const response = await openai.chat.completions.create({
@@ -579,11 +599,11 @@ Consider color, style, category, and versatility when comparing.`,
         messages: [
           {
             role: "system",
-            content: `You are a capsule wardrobe expert. Select 20-30 items that work together perfectly for the specified style and season. Consider color coordination, versatility, and mix-and-match potential.`,
+            content: systemPrompt,
           },
           {
             role: "user",
-            content: `Create a ${style} capsule wardrobe for ${season}.
+            content: `${userPrompt}
 
 Available items:
 ${wardrobeItems
@@ -604,7 +624,7 @@ Select 20-30 items and respond with JSON:
 
       const content = response.choices[0]?.message?.content;
       if (!content) {
-        return res.status(500).json({ message: "Failed to generate capsule" });
+        return res.status(500).json({ message: "Не удалось сгенерировать капсулу" });
       }
 
       const result = JSON.parse(content);
@@ -632,7 +652,7 @@ Select 20-30 items and respond with JSON:
       res.json(capsule);
     } catch (error) {
       console.error("Error generating capsule:", error);
-      res.status(500).json({ message: "Failed to generate capsule" });
+      res.status(500).json({ message: "Не удалось сгенерировать капсулу" });
     }
   });
 
