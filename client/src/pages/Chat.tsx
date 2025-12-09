@@ -10,6 +10,14 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ChatMessage } from "@shared/schema";
 
+// Функция для преобразования markdown в HTML
+const formatMarkdown = (text: string) => {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') // Жирный текст
+    .replace(/\*(.+?)\*/g, '<em>$1</em>') // Курсив
+    .replace(/\n/g, '<br />'); // Переносы строк
+};
+
 const suggestedPrompts = [
   "Что мне надеть на деловую встречу?",
   "Создай повседневный образ на выходные из моего гардероба",
@@ -162,9 +170,10 @@ export default function Chat() {
                         className="max-w-[200px] rounded-lg mb-3"
                       />
                     )}
-                    <p className="whitespace-pre-wrap break-words break-all text-sm leading-relaxed overflow-wrap-anywhere">
-                      {msg.content}
-                    </p>
+                    <div 
+                      className="whitespace-pre-wrap break-words break-all text-sm leading-relaxed overflow-wrap-anywhere"
+                      dangerouslySetInnerHTML={{ __html: formatMarkdown(msg.content) }}
+                    />
                     <p className="text-xs opacity-70 mt-2">
                       {new Date(msg.createdAt!).toLocaleTimeString()}
                     </p>
