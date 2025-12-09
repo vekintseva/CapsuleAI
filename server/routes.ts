@@ -862,11 +862,11 @@ Select 20-30 items and respond with JSON:
         messages: [
           {
             role: "system",
-            content: `You are a fashion stylist. Analyze the user's wardrobe and suggest 3-5 items they should buy to complete their collection. Consider gaps in their wardrobe, missing essentials, and items that would increase outfit variety.`,
+            content: `Ты модный стилист. Проанализируй гардероб пользователя и предложи 3-5 предметов, которые стоит купить для дополнения коллекции. Учитывай пробелы в гардеробе, отсутствующие базовые вещи и предметы, которые увеличат разнообразие образов. Отвечай на русском языке.`,
           },
           {
             role: "user",
-            content: `Current wardrobe:
+            content: `Текущий гардероб:
 ${wardrobeItems
   .map(
     (item) =>
@@ -874,8 +874,8 @@ ${wardrobeItems
   )
   .join("\n")}
 
-Suggest items to buy. Respond with JSON:
-- suggestions: array of objects with { name, category, description }`,
+Предложи предметы для покупки. Ответь в формате JSON:
+- suggestions: массив объектов с полями { name, category, description } на русском языке`,
           },
         ],
         max_completion_tokens: 600,
