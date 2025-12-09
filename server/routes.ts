@@ -731,25 +731,42 @@ Select 20-30 items and respond with JSON:
 
       // Fetch real celebrity photo from Unsplash
       let imageUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=400&background=random`;
-      
+
       try {
-        const unsplashResponse = await fetch(
-          `https://api.unsplash.com/search/photos?query=${encodeURIComponent(name + " fashion celebrity portrait")}&per_page=1&orientation=portrait`,
-          {
-            headers: {
-              'Authorization': 'Client-ID 5K3bBmSeVFfuQaLaMl0Ad3y5M9FUW1F7bQOFMKkLGPU'
+        // Try multiple search queries for better results
+        const queries = [
+          `${name} celebrity portrait`,
+          `${name} fashion`,
+          `${name} celebrity`
+        ];
+
+        for (const query of queries) {
+          const unsplashResponse = await fetch(
+            `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=3&orientation=portrait`,
+            {
+              headers: {
+                'Authorization': 'Client-ID 5K3bBmSeVFfAd3y5M9FUW1F7bQOFMKkLGPU'
+              }
             }
-          }
-        );
-        
-        if (unsplashResponse.ok) {
-          const unsplashData = await unsplashResponse.json();
-          if (unsplashData.results && unsplashData.results.length > 0) {
-            imageUrl = unsplashData.results[0].urls.regular;
-            console.log(`Found Unsplash image for ${name}:`, imageUrl);
+          );
+
+          if (unsplashResponse.ok) {
+            const unsplashData = await unsplashResponse.json();
+            console.log(`Unsplash response for "${query}":`, JSON.stringify(unsplashData, null, 2));
+
+            if (unsplashData.results && unsplashData.results.length > 0) {
+              // Use the first result with good quality
+              imageUrl = unsplashData.results[0].urls.regular;
+              console.log(`✓ Found Unsplash image for ${name}:`, imageUrl);
+              break;
+            }
           } else {
-            console.log(`No Unsplash images found for ${name}, using placeholder`);
+            console.log(`Unsplash API error for "${query}":`, unsplashResponse.status, unsplashResponse.statusText);
           }
+        }
+
+        if (imageUrl.includes('ui-avatars.com')) {
+          console.log(`⚠ No Unsplash images found for ${name}, using placeholder`);
         }
       } catch (unsplashError) {
         console.error("Error fetching from Unsplash:", unsplashError);
