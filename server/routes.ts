@@ -145,17 +145,17 @@ export async function registerRoutes(
                   content: [
                     {
                       type: "text",
-                      text: `Analyze this clothing item and provide a JSON response with the following fields:
-                      - name: a descriptive name for the item
-                      - category: one of (Tops, Bottoms, Dresses, Outerwear, Shoes, Accessories, Bags, Jewelry)
-                      - subcategory: more specific type (e.g., T-shirt, Jeans, Sneakers)
-                      - color: the primary color
-                      - colors: array of all colors present
-                      - style: one of (Casual, Formal, Sporty, Bohemian, Classic, Minimalist, Streetwear)
-                      - season: one of (Spring, Summer, Fall, Winter, All Seasons)
-                      - description: brief description of the item
+                      text: `Проанализируй этот предмет одежды и предоставь JSON ответ со следующими полями на русском языке:
+                      - name: описательное название предмета
+                      - category: одна из категорий (Tops, Bottoms, Dresses, Outerwear, Shoes, Accessories, Bags, Jewelry)
+                      - subcategory: более конкретный тип (например, футболка, джинсы, кроссовки)
+                      - color: основной цвет на русском
+                      - colors: массив всех присутствующих цветов на русском
+                      - style: один из стилей (Casual, Formal, Sporty, Bohemian, Classic, Minimalist, Streetwear)
+                      - season: один из сезонов (Spring, Summer, Fall, Winter, All Seasons)
+                      - description: краткое описание предмета на русском
 
-                      Respond ONLY with valid JSON, no other text.`,
+                      Отвечай ТОЛЬКО валидным JSON, без дополнительного текста.`,
                     },
                     {
                       type: "image_url",
@@ -166,16 +166,21 @@ export async function registerRoutes(
                   ],
                 },
               ],
-              max_completion_tokens: 500,
-              response_format: { type: "json_object" },
+              max_tokens: 500,
             });
 
             const content = response.choices[0]?.message?.content;
             if (content) {
-              analysis = JSON.parse(content);
+              try {
+                analysis = JSON.parse(content);
+                console.log("AI Analysis result:", analysis);
+              } catch (parseError) {
+                console.error("Failed to parse AI response:", content);
+              }
             }
           } catch (aiError) {
             console.error("AI analysis error:", aiError);
+            console.error("Error details:", aiError instanceof Error ? aiError.message : aiError);
           }
 
           // Create wardrobe item
