@@ -209,6 +209,17 @@ export async function registerRoutes(
     }
   );
 
+  app.patch("/api/wardrobe/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const item = await storage.updateWardrobeItem(id, req.body);
+      res.json(item);
+    } catch (error) {
+      console.error("Error updating wardrobe item:", error);
+      res.status(500).json({ message: "Failed to update item" });
+    }
+  });
+
   app.delete("/api/wardrobe/:id", isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;

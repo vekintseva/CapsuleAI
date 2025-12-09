@@ -8,7 +8,8 @@ import {
   Trash2, 
   X, 
   Upload,
-  Shirt
+  Shirt,
+  Edit
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,6 +78,8 @@ export default function Wardrobe() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
+  const [itemToEdit, setItemToEdit] = useState<WardrobeItem | null>(null);
+  const [editCategory, setEditCategory] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -109,6 +112,27 @@ export default function Wardrobe() {
       toast({
         title: "Error",
         description: "Failed to upload items. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<WardrobeItem> }) => {
+      return await apiRequest("PATCH", `/api/wardrobe/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/wardrobe"] });
+      setItemToEdit(null);
+      toast({
+        title: "Обновлено",
+        description: "Категория предмета успешно изменена.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось обновить предмет.",
         variant: "destructive",
       });
     },
@@ -156,6 +180,20 @@ export default function Wardrobe() {
   const handleUpload = () => {
     if (selectedFiles.length > 0) {
       uploadMutation.mutate(selectedFiles);
+    }
+  };
+
+  const handleEditItem = (item: WardrobeItem) => {
+    setItemToEdit(item);
+    setEditCategory(item.category || "Tops");
+  };
+
+  const handleSaveEdit = () => {
+    if (itemToEdit) {
+      updateMutation.mutate({
+        id: itemToEdit.id,
+        data: { category: editCategory },
+      });
     }
   };
 
@@ -257,15 +295,24 @@ export default function Wardrobe() {
                   className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="absolute top-2 right-2"
-                    onClick={() => setItemToDelete(item.id)}
-                    data-testid={`button-delete-${item.id}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  <div className="absolute top-2 right-2 flex gap-2">
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      onClick={() => handleEditItem(item)}
+                      data-testid={`button-edit-${item.id}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      onClick={() => setItemToDelete(item.id)}
+                      data-testid={`button-delete-${item.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
                 {item.category && (
                   <Badge
@@ -412,6 +459,69 @@ export default function Wardrobe() {
                     <Upload className="w-4 h-4 mr-2" />
                     Upload {selectedFiles.length > 0 && `(${selectedFiles.length})`}
                   </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!itemToEdit} onOpenChange={() => setItemToEdit(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">Изменить категорию</DialogTitle>
+            <DialogDescription>
+              Выберите правильную категорию для предмета "{itemToEdit?.name || "Unnamed Item"}"
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="aspect-square w-full max-w-[200px] mx-auto rounded-lg overflow-hidden bg-muted">
+              {itemToEdit && (
+                <img
+                  src={itemToEdit.imageUrl}
+                  alt={itemToEdit.name || "Item"}
+                  className="w-full h-full object-cover"
+                />
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Категория</label>
+              <Select value={editCategory} onValueChange={setEditCategory}>
+                <SelectTrigger data-testid="select-edit-category">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.filter(cat => cat !== "All").map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setItemToEdit(null)}
+                data-testid="button-cancel-edit"
+              >
+                Отмена
+              </Button>
+              <Button
+                onClick={handleSaveEdit}
+                disabled={updateMutation.isPending}
+                data-testid="button-save-edit"
+              >
+                {updateMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Сохранение...
+                  </>
+                ) : (
+                  "Сохранить"
                 )}
               </Button>
             </div>
